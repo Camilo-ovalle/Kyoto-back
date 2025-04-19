@@ -1,203 +1,96 @@
+
 # Importaciones
 import os
-import glob
-import time
+import requests
 from langchain.document_loaders import PyPDFLoader
 from langchain.text_splitter import RecursiveCharacterTextSplitter
 from langchain_ollama import OllamaEmbeddings, OllamaLLM
 from langchain.vectorstores import Chroma
 from langchain.chains import RetrievalQA
 
-# Configuración de carpetas
-upload_directory = "uploads"
+# Configuración de la carpeta para la base de datos vectorial
 db_directory = "vectordb"
-
-# Crear directorios si no existen
-os.makedirs(upload_directory, exist_ok=True)
 os.makedirs(db_directory, exist_ok=True)
 
-# Parte 1: Cargar documentos PDF desde la carpeta uploads
-def cargar_documentos_locales(max_pages=None):
-    """
-    Carga los documentos PDF de la carpeta uploads.
-    :param max_pages: Limita el número de páginas por documento (None para cargar todas)
-    """
-    documentos = []
-    archivos_pdf = glob.glob(os.path.join(upload_directory, "*.pdf"))
-    
-    if not archivos_pdf:
-        print(f"No se encontraron archivos PDF en la carpeta {upload_directory}")
-        return documentos
-    
-    for archivo in archivos_pdf:
-        try:
-            print(f"Cargando {archivo}...")
-            loader = PyPDFLoader(archivo)
-            if max_pages:
-                # Cargar solo las primeras max_pages páginas
-                data = loader.load()[:max_pages]
-            else:
-                data = loader.load()
-            documentos.extend(data)
-            print(f"  → Cargado exitosamente: {len(data)} páginas")
-        except Exception as e:
-            print(f"  → Error al cargar {archivo}: {str(e)}")
-    
-    print(f"Total de documentos cargados: {len(documentos)}")
-    return documentos
+# Parte 1: Carga de documentos PDF
+# Ejemplo del notebook - Descargar PDFs de URLs
+urls = [
+    'https://arxiv.org/pdf/2306.06031v1.pdf',
+    'https://arxiv.org/pdf/2306.12156v1.pdf',
+    'https://arxiv.org/pdf/2306.14289v1.pdf',
+    'https://arxiv.org/pdf/2305.10973v1.pdf',
+    'https://arxiv.org/pdf/2306.13643v1.pdf'
+]
 
-# Parte 2: Dividir documentos con parámetros optimizados
-def dividir_documentos(documentos, chunk_size=2000, chunk_overlap=100):
-    """
-    Divide los documentos en fragmentos más pequeños.
-    :param documentos: Lista de documentos a dividir
-    :param chunk_size: Tamaño de cada fragmento
-    :param chunk_overlap: Superposición entre fragmentos
-    """
-    start_time = time.time()
-    
-    text_splitter = RecursiveCharacterTextSplitter(
-        chunk_size=chunk_size,
-        chunk_overlap=chunk_overlap,
-        length_function=len
-    )
+ml_papers = []
 
-    documentos_divididos = text_splitter.split_documents(documentos)
-    
-    print(f"Tiempo de división: {time.time() - start_time:.2f} segundos")
-    print(f"Total de fragmentos: {len(documentos_divididos)}")
-    
-    return documentos_divididos
+for i, url in enumerate(urls):
+    response = requests.get(url)
+    filename = f'paper{i+1}.pdf'
+    with open(filename, 'wb') as f:
+        f.write(response.content)
+        print(f'Descargado {filename}')
 
-# Parte 3: Crear embeddings con parámetros optimizados
-def crear_vectorstore(documentos_divididos, model_name="deepseek-r1:7b"):
-    """
-    Crea embeddings y almacena en una base de datos vectorial.
-    :param documentos_divididos: Fragmentos de documentos a procesar
-    :param model_name: Nombre del modelo a utilizar para embeddings
-    """
-    start_time = time.time()
-    
-    embeddings = OllamaEmbeddings(
-        model=model_name,
-        num_thread=4  # Paralelizar el proceso
-    )
-    
-    print(f"Usando modelo de embeddings: {model_name}")
-    print("Creando vectorstore...")
-    
-    # Procesar en lotes más pequeños si hay muchos documentos
-    batch_size = 5
-    total_docs = len(documentos_divididos)
-    
-    if total_docs > batch_size:
-        print(f"Procesando {total_docs} documentos en lotes de {batch_size}...")
-        
-        # Crear vectorstore inicial con el primer lote
-        vectorstore = Chroma.from_documents(
-            documents=documentos_divididos[:batch_size],
-            embedding=embeddings,
-            persist_directory=db_directory
-        )
-        vectorstore.persist()
-        
-        # Añadir el resto de los lotes
-        for i in range(batch_size, total_docs, batch_size):
-            batch_end = min(i + batch_size, total_docs)
-            print(f"Procesando lote {i//batch_size + 1}: documentos {i} a {batch_end-1}")
-            
-            vectorstore.add_documents(documentos_divididos[i:batch_end])
-            vectorstore.persist()
-    else:
-        # Procesar todos los documentos a la vez si hay pocos
-        vectorstore = Chroma.from_documents(
-            documents=documentos_divididos,
-            embedding=embeddings,
-            persist_directory=db_directory
-        )
-        vectorstore.persist()
-    
-    print(f"Tiempo de creación de vectorstore: {time.time() - start_time:.2f} segundos")
-    return vectorstore
+        loader = PyPDFLoader(filename)
+        data = loader.load()
+        ml_papers.extend(data)
 
-# Función principal para procesar y consultar
-def procesar_y_consultar(
-    max_pages=None, 
-    chunk_size=2000, 
-    chunk_overlap=100, 
-    embedding_model="deepseek-r1:7b",
-    llm_model="deepseek-r1:7b"
-):
-    """
-    Procesa documentos y configura el sistema de consultas.
-    """
-    # Cargar documentos (limitados si es necesario)
-    documentos = cargar_documentos_locales(max_pages)
-    
-    if not documentos:
-        return None
-    
-    # Dividir documentos
-    documentos_divididos = dividir_documentos(documentos, chunk_size, chunk_overlap)
-    
-    # Crear vectorstore
-    vectorstore = crear_vectorstore(documentos_divididos, embedding_model)
-    
-    # Configurar retriever
-    retriever = vectorstore.as_retriever(search_kwargs={"k": 3})
-    
-    # Configurar LLM
-    print(f"Configurando LLM: {llm_model}")
-    llm = OllamaLLM(
-        model=llm_model,
-        temperature=0.1
-    )
-    
-    # Crear cadena QA
-    qa_chain = RetrievalQA.from_chain_type(
-        llm=llm,
-        chain_type="stuff",
-        retriever=retriever
-    )
-    
-    print("Sistema listo para consultas")
-    return qa_chain
+print('Contenido de ml_papers:')
+print(f"Total de documentos cargados: {len(ml_papers)}")
+
+# Parte 2: Dividir documentos en fragmentos más pequeños
+text_splitter = RecursiveCharacterTextSplitter(
+    chunk_size=1500,
+    chunk_overlap=200,
+    length_function=len
+)
+
+documents = text_splitter.split_documents(ml_papers)
+print(f"Total de fragmentos después de la división: {len(documents)}")
+
+# Parte 3: Crear embeddings y base de datos vectorial usando Ollama
+embeddings = OllamaEmbeddings(model="deepseek-r1:8b")
+
+vectorstore = Chroma.from_documents(
+    documents=documents,
+    embedding=embeddings,
+    persist_directory=db_directory
+)
+
+retriever = vectorstore.as_retriever(
+    search_kwargs={"k": 3}
+)
+
+# Parte 4: Configurar el modelo de lenguaje DeepSeek a través de Ollama
+llm = OllamaLLM(
+    model="deepseek-r1:8b",
+    temperature=0.1
+)
+
+# Parte 5: Crear la cadena de preguntas y respuestas
+qa_chain = RetrievalQA.from_chain_type(
+    llm=llm,
+    chain_type="stuff",
+    retriever=retriever
+)
+
+# Parte 6: Ejemplos de consultas
+# Ejemplo 1
+query = "Cual es el tema principal del texto?"
+print(f"\nPregunta: {query}")
+respuesta = qa_chain.run(query)
+print(f"Respuesta: {respuesta}")
+
 
 # Función para hacer consultas interactivas
-def hacer_consulta(qa_chain):
-    """
-    Inicia una sesión interactiva de consultas.
-    """
-    if not qa_chain:
-        print("No se pudo inicializar el sistema de consultas.")
-        return
-    
-    print("\n=== Sistema listo para responder preguntas ===")
-    
+def hacer_consulta():
     while True:
         query = input("\nIngresa tu pregunta (o 'salir' para terminar): ")
-        if query.lower() in ['salir', 'exit', 'quit']:
+        if query.lower() == 'salir':
             break
         
-        try:
-            start_time = time.time()
-            respuesta = qa_chain.run(query)
-            tiempo_respuesta = time.time() - start_time
-            
-            print(f"\nRespuesta: {respuesta}")
-            print(f"Tiempo de respuesta: {tiempo_respuesta:.2f} segundos\n")
-        except Exception as e:
-            print(f"\nError al procesar la consulta: {str(e)}\n")
+        respuesta = qa_chain.run(query)
+        print(f"Respuesta: {respuesta}")
 
-# Ejecutar el proceso con parámetros optimizados
-if __name__ == "__main__":
-    # Parámetros optimizados
-    qa_chain = procesar_y_consultar(
-        max_pages=100,            # Limitar a 30 páginas por documento
-        chunk_size=2000,         # Chunks más grandes
-        chunk_overlap=100,       # Menos overlap
-        embedding_model="deepseek-r1:7b",  # Modelo de 7B para embeddings
-        llm_model="deepseek-r1:7b"         # Modelo de 7B para respuestas
-    )
-    
-    hacer_consulta(qa_chain)
+# Descomentar para usar la función interactiva
+# hacer_consulta('Cual es el tema principal del texto?')
