@@ -1,10 +1,29 @@
+#Modelo de lenguaje
+
 streamlit
+uvicorn
 langchain_core
 langchain_community
 langchain_ollama
 pdfplumber
-chromadb>=0.4.23
 pandas
 numpy
 fastapi[standard]
+pypdf2
+langchain
+pypdf
+chromadb
+tiktoken
+transformers
+torch
+sentence_transformers
+
+
+#Backend
+fastapi
+uvicorn
+sqlalchemy
+pydantic
+alembic
+git-filter-repo
 
