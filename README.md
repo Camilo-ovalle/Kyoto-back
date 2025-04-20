@@ -17,7 +17,8 @@
 
 ## 🛠️ Requisitos
 
-> [!note] -**Python** 3.9 o superior
+> [!NOTE]
+> -Python 3.9 o superior
 > -Dependencias listadas en `requirements.txt`
 > -Tener [Ollama](https://ollama.com/) corriendo localmente para usar los modelos
 
