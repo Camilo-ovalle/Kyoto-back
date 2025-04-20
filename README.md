@@ -1,103 +1,146 @@
 # Kyoto Back
 
-Kyoto Back is a backend project designed to process PDF documents, extract their content, store the data in a database, and use it to train large language models (LLMs). This project leverages Python libraries such as `pdfplumber`, `FastAPI`, and `langchain` to provide a robust and scalable solution for document processing and AI model training.
+**Kyoto Back** es un backend modular diseñado para procesar documentos PDF legales, extraer su contenido, generar embeddings semánticos y permitir consultas inteligentes a través de modelos de lenguaje como DeepSeek usando `Ollama`. Este sistema está orientado a ayudar a los conductores del territorio colombiano a comprender mejor el Código Nacional de Tránsito.
 
-## Features
+---
 
-- Extract text from PDF files.
-- Store extracted data in a database for further processing.
-- Retrieve stored data to train large language models (LLMs).
-- Built with modern Python libraries and frameworks.
+## 🚀 Características
 
-## Requirements
+- 📄 Extracción de texto desde documentos PDF legales.
+- ✂️ Limpieza automática de texto (remoción de encabezados y formatos repetitivos).
+- 🧠 División semántica por oraciones con spaCy.
+- 📦 Generación de embeddings con `Ollama` y almacenamiento con `ChromaDB`.
+- 🔁 Flujo interactivo de preguntas y respuestas con LLM.
+- 🧩 Estructura modular lista para extender como API o dashboard visual.
 
-- **Python Version**: Python 3.9 or higher
-- **Dependencies**: Listed in `requirements.txt`
+---
 
-## Setup Instructions
+## 🛠️ Requisitos
 
-### 1. Clone the Repository
+> [!note] -**Python** 3.9 o superior
+> -Dependencias listadas en `requirements.txt`
+> -Tener [Ollama](https://ollama.com/) corriendo localmente para usar los modelos
+
+---
+
+## 🧪 ¿Cómo ejecutar este proyecto?
+
+Sigue estos pasos para poner en marcha Kyoto Back en menos de 2 minutos:
+
+### 1. Clona el repositorio
 
 ```bash
 git clone <repository-url>
 cd kyoto_back
 ```
 
-### 2. Create a Virtual Environment
+### 2. Ejecuta el instalador automático
 
-It is recommended to use a virtual environment to manage dependencies.
+Este script instalará todas las dependencias, creará el entorno virtual y descargará modelos necesarios.
 
 ```bash
-# On Windows
-python -m venv venv
+bash setup.sh
+```
+
+### 3. Activa el entorno virtual
+
+```bash
+# En Linux o macOS
+source venv/bin/activate
+
+# En Windows (CMD)
 venv\Scripts\activate
 
-# On macOS/Linux
-python3 -m venv venv
-source venv/bin/activate
+# En Windows (PowerShell)
+.\venv\Scripts\Activate.ps1
 ```
 
-### 3. Install Dependencies
-
-Install the required Python libraries listed in `requirements.txt`.
+### 4. Ejecuta el modelo
 
 ```bash
-pip install -r requirements.txt
+python model_deepseek.py
 ```
 
-### 4. Run the Application
+Verás mensajes en consola indicando el progreso mientras:
 
-Start the FastAPI server to process PDF files and interact with the backend.
+- Carga tus PDFs desde la carpeta `uploads/`
+- Limpia y fragmenta el texto
+- Genera embeddings
+- Inicia el sistema de preguntas y respuestas
 
-```bash
-uvicorn app:app --reload
+---
+
+## 💡 Ejemplo de uso
+
+1. Coloca un archivo PDF (como la Ley 769 de 2002) dentro del directorio `uploads/`.
+2. Ejecuta el sistema.
+3. Escribe preguntas como:
+
+```
+❓ ¿Qué dice el artículo 2?
+❓ ¿Quién regula el tránsito en zonas urbanas?
+❓ ¿Cuáles son las funciones de la Superintendencia de Transporte?
 ```
 
-The application will be available at `http://127.0.0.1:8000`.
+---
 
-## Usage
-
-### Extracting Text from a PDF
-
-1. Place your PDF file in the `uploads` directory.
-2. The application will process the file and store its content in the database.
-
-### Training the LLM
-
-1. Use the `get_training_data()` function in `app.py` to retrieve stored data.
-2. Feed the retrieved data into your LLM training pipeline.
-
-### Example Workflow
-
-```python
-from app import get_training_data
-
-# Retrieve data from the database
-training_data = get_training_data()
-
-# Use the data to train your LLM
-# Example: Pass the data to a LangChain or Hugging Face model
-```
-
-## Project Structure
+## 📁 Estructura del proyecto
 
 ```
 kyoto_back/
-├── app.py               # Main application file
-├── requirements.txt     # List of dependencies
-├── uploads/             # Directory for PDF files
-├── data.db              # SQLite database (auto-created)
-└── README.md            # Project documentation
+├── model_deepseek.py            # Script principal para carga, embeddings y consulta
+├── setup.sh                     # Instalador automático
+├── requirements.txt             # Dependencias del entorno
+├── uploads/                     # Carpeta para PDFs de entrada
+├── vectordb/                    # Carpeta de embeddings persistidos
+├── utils/
+│   ├── __init__.py
+│   ├── loader.py                # Función para cargar documentos PDF
+│   ├── textCleaning.py          # Limpieza de encabezados y espacios
+│   ├── splitters.py             # División por oraciones (spaCy)
+│   ├── vectorstore.py           # Generación y almacenamiento de embeddings
+│   ├── qa_chain.py              # Flujo principal de procesamiento y consulta
+│   └── interactive.py           # Consola de preguntas/respuestas
+└── README.md
 ```
 
-## Contributing
+---
 
-Contributions are welcome! Please fork the repository and submit a pull request with your changes.
+## 📦 Requisitos
 
-## License
+- **Python 3.9 o superior**
+- Tener [Ollama](https://ollama.com/) funcionando localmente con un modelo compatible (ej. `deepseek-r1:8b`)
+- Espacio suficiente para procesar documentos PDF y generar embeddings
 
-This project is licensed under the MIT License. See the LICENSE file for details.
+---
 
-## Contact
+## ✅ Próximos pasos
 
-For questions or support, please contact [your-email@example.com].
+- 📄 Exportar logs de sesión a archivo `.txt` o `.json`
+- 🌐 Servir como API REST usando FastAPI
+- 🖼️ Crear dashboard visual con Streamlit
+- 🔐 Añadir autenticación y gestión de usuarios
+
+---
+
+## 👨‍💻 Cómo contribuir
+
+Pull requests son bienvenidas. Puedes mejorar el flujo, añadir nuevas funcionalidades o simplemente limpiar código. ¡Toda ayuda cuenta!
+
+1. Haz un fork de este repositorio.
+2. Crea una nueva rama: `git checkout -b feature/nombre-rama`
+3. Realiza tus cambios y haz commit: `git commit -m 'feat: lo que hiciste'`
+4. Sube los cambios: `git push origin feature/nombre-rama`
+5. Abre un Pull Request
+
+---
+
+## 📄 Licencia
+
+MIT © [Tu nombre o equipo]
+
+---
+
+## 📬 Contacto
+
+¿Dudas, mejoras o soporte? Escríbeme a: [tu-email@example.com]
